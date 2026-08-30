@@ -7,7 +7,7 @@ const { Pool } = require('pg');
 
 const app = express();
 const PORT = Number(process.env.PORT || 8787);
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash-lite';
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL manquante');
 const pool = new Pool({connectionString: process.env.DATABASE_URL, ssl: process.env.NODE_ENV === 'production' ? {rejectUnauthorized:false} : false});
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
@@ -35,7 +35,7 @@ async function auth(req,res,next){const uid=req.header('x-mirage-player'), code=
 async function ensureCharacters(uid){for(const cid of ids)await pool.query('INSERT INTO character_data(player_id,character_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[uid,cid]);}
 async function getThread(uid,cid){await ensureCharacters(uid);const [cd,msg,mem]=await Promise.all([pool.query('SELECT relationship,last_active FROM character_data WHERE player_id=$1 AND character_id=$2',[uid,cid]),pool.query('SELECT id,sender,text,created_at FROM messages WHERE player_id=$1 AND character_id=$2 ORDER BY created_at ASC LIMIT 500',[uid,cid]),pool.query('SELECT memory_key AS key,value,kind,confidence,source_text AS source,updated_at FROM memories WHERE player_id=$1 AND character_id=$2 ORDER BY updated_at DESC LIMIT 100',[uid,cid])]);return {messages:msg.rows.map(m=>({id:m.id,sender:m.sender,text:m.text,at:new Date(m.created_at).getTime()})),memories:mem.rows,relationship:cd.rows[0].relationship,lastActive:cd.rows[0].last_active};}
 
-app.get('/api/health',async(req,res)=>{try{await pool.query('SELECT 1');res.json({ok:true,version:'0.1.2',database:'postgres',characters:ids,provider:'gemini-free-tier',model:MODEL,paidFallback:false});}catch(e){res.status(503).json({ok:false,error:'database_unavailable'});}});
+app.get('/api/health',async(req,res)=>{try{await pool.query('SELECT 1');res.json({ok:true,version:'0.1.2b',database:'postgres',characters:ids,provider:'gemini-free-tier',model:MODEL,paidFallback:false});}catch(e){res.status(503).json({ok:false,error:'database_unavailable'});}});
 app.post('/api/account/create',async(req,res)=>{const uid=crypto.randomUUID(), code=crypto.randomBytes(6).toString('base64url').toUpperCase();await pool.query('INSERT INTO players(id,sync_code_hash) VALUES($1,$2)',[uid,hash(code)]);await ensureCharacters(uid);res.json({uid,syncCode:code});});
 app.post('/api/account/verify',async(req,res)=>{const {uid,syncCode}=req.body||{};if(!uid||!syncCode)return res.status(400).json({error:'Identifiants manquants'});const q=await pool.query('SELECT 1 FROM players WHERE id=$1 AND sync_code_hash=$2',[uid,hash(syncCode)]);if(!q.rowCount)return res.status(401).json({error:'Identifiants invalides'});res.json({ok:true});});
 app.get('/api/bootstrap',auth,async(req,res)=>{await ensureCharacters(req.uid);const chars=[];for(const id of ids){const t=await getThread(req.uid,id);chars.push({...packs[id],id,state:state(id),unread:0,lastMessage:t.messages.at(-1)||null});}res.json({characters:chars,profile:{id:req.uid}});});
@@ -49,7 +49,17 @@ const gj=await gr.json();const outputText=gj?.candidates?.[0]?.content?.parts?.m
 for(const m of parsed.memories||[]){if(!m.key||!m.value)continue;await pool.query(`INSERT INTO memories(id,player_id,character_id,memory_key,value,kind,confidence,source_text) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(player_id,character_id,memory_key) DO UPDATE SET value=EXCLUDED.value,kind=EXCLUDED.kind,confidence=EXCLUDED.confidence,source_text=EXCLUDED.source_text,updated_at=NOW()`,[crypto.randomUUID(),req.uid,cid,m.key,m.value,m.kind,Math.max(0,Math.min(1,Number(m.confidence)||0)),text]);}
 const rel={...t.relationship};for(const k of ['trust','affection','attraction','comfort','hurt']){const delta=Math.max(-.02,Math.min(.02,Number(parsed.signals?.[k]||0)*.012));rel[k]=clamp(Number(rel[k]||0)+delta);}await pool.query('UPDATE character_data SET relationship=$3::jsonb WHERE player_id=$1 AND character_id=$2',[req.uid,cid,JSON.stringify(rel)]);
 const bots=[];for(const x of parsed.messages||[]){const id=crypto.randomUUID();await pool.query('INSERT INTO messages(id,player_id,character_id,sender,text) VALUES($1,$2,$3,$4,$5)',[id,req.uid,cid,'character',String(x)]);bots.push({id,sender:'character',text:String(x),at:Date.now()});}res.json({messages:bots,relationship:rel,memoryCount:(await pool.query('SELECT COUNT(*)::int n FROM memories WHERE player_id=$1 AND character_id=$2',[req.uid,cid])).rows[0].n,state:state(cid)});
-}catch(e){console.error(e);res.status(500).json({error:e?.message||'Erreur serveur'});}});
+}catch(e){
+  console.error(e);
+  const raw=String(e?.message||'');
+  if (/Gemini 404|NOT_FOUND|no longer available|model/i.test(raw)) {
+    return res.status(503).json({error:'Mirage ne parvient pas à joindre le moteur de conversation pour le moment. Réessaie dans un instant.',code:'ai_model_unavailable'});
+  }
+  if (/429|quota|RESOURCE_EXHAUSTED/i.test(raw)) {
+    return res.status(429).json({error:'Le quota gratuit de Mirage est temporairement atteint. Réessaie plus tard.',code:'free_quota_reached'});
+  }
+  res.status(500).json({error:'Mirage a rencontré un problème temporaire. Réessaie dans un instant.',code:'conversation_error'});
+}});
 app.post('/api/reset',auth,async(req,res)=>{await pool.query('DELETE FROM messages WHERE player_id=$1',[req.uid]);await pool.query('DELETE FROM memories WHERE player_id=$1',[req.uid]);await pool.query(`UPDATE character_data SET relationship='{"trust":0.08,"affection":0.06,"attraction":0.04,"comfort":0.06,"hurt":0}'::jsonb,last_active=NULL WHERE player_id=$1`,[req.uid]);res.json({ok:true});});
 // Serve the PWA. The root-file fallback makes web uploads robust even if a host
 // or upload workflow does not preserve the public/ directory as expected.

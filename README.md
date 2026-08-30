@@ -1,4 +1,4 @@
-# Mirage 0.1.2a — Zero Cost Alpha Hotfix
+# Mirage 0.1.2b — Zero Cost Alpha Hotfix
 
 Hotfix du déploiement Render : l’interface PWA est maintenant servie depuis `public/` avec une copie de secours à la racine. Cela évite l’erreur `ENOENT ... public/index.html` observée lors du premier déploiement.
 
@@ -12,7 +12,7 @@ PWA multisupport (iPhone/iPad, Android, Windows, macOS) avec 8 crushs, conversat
 ## Ce qui change en 0.1.2
 
 - Suppression complète de la dépendance OpenAI API.
-- Génération via Gemini Developer API avec `gemini-2.5-flash-lite` par défaut.
+- Génération via Gemini Developer API avec `gemini-3.6-flash` par défaut.
 - Configuration Render demandant `GEMINI_API_KEY` au lieu de `OPENAI_API_KEY`.
 - Aucun fournisseur payant de secours : si le quota gratuit est atteint, Mirage affiche une erreur et n'effectue aucune bascule payante automatique.
 - `/api/health` expose le provider, le modèle et `paidFallback:false`.
@@ -30,7 +30,7 @@ L'hébergement Render gratuit a lui aussi ses propres limites. Vérifiez les con
 1. Remplacez le contenu de votre dépôt `mirage-online` par cette version (ou poussez ces fichiers sur `main`).
 2. Dans Render, synchronisez/redéployez le Blueprint.
 3. Lorsque Render demande `GEMINI_API_KEY`, créez une clé dans Google AI Studio et collez-la dans Render. Ne la mettez jamais dans GitHub.
-4. `GEMINI_MODEL` est déjà défini à `gemini-2.5-flash-lite`.
+4. `GEMINI_MODEL` est déjà défini à `gemini-3.6-flash`.
 5. Déployez le Blueprint.
 
 Le Blueprint crée :
@@ -46,7 +46,7 @@ Ouvrez `/api/health`. Une installation correcte renvoie notamment :
   "ok": true,
   "version": "0.1.2",
   "provider": "gemini-free-tier",
-  "model": "gemini-2.5-flash-lite",
+  "model": "gemini-3.6-flash",
   "paidFallback": false
 }
 ```

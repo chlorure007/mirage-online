@@ -1,6 +1,6 @@
 {
   "name": "mirage-zero-cost-alpha",
-  "version": "0.1.2",
+  "version": "0.1.2b",
   "private": true,
   "scripts": {
     "start": "node server.js",
