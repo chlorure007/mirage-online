@@ -1,0 +1,4 @@
+node_modules/
+.env
+data/mirage.json
+.DS_Store
