@@ -1,3 +1,10 @@
+# Mirage 0.1.2a — Zero Cost Alpha Hotfix
+
+Hotfix du déploiement Render : l’interface PWA est maintenant servie depuis `public/` avec une copie de secours à la racine. Cela évite l’erreur `ENOENT ... public/index.html` observée lors du premier déploiement.
+
+## Mise à jour depuis 0.1.2
+Remplacez le contenu du dépôt GitHub par le contenu de cette archive puis validez un nouveau commit. Ne recréez ni le Blueprint Render, ni PostgreSQL, ni la clé Gemini. Render doit redéployer automatiquement le commit.
+
 # MIRAGE 0.1.2 — Zero Cost Alpha
 
 PWA multisupport (iPhone/iPad, Android, Windows, macOS) avec 8 crushs, conversations persistantes, mémoire et relation séparées par personnage.

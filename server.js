@@ -51,5 +51,14 @@ const rel={...t.relationship};for(const k of ['trust','affection','attraction','
 const bots=[];for(const x of parsed.messages||[]){const id=crypto.randomUUID();await pool.query('INSERT INTO messages(id,player_id,character_id,sender,text) VALUES($1,$2,$3,$4,$5)',[id,req.uid,cid,'character',String(x)]);bots.push({id,sender:'character',text:String(x),at:Date.now()});}res.json({messages:bots,relationship:rel,memoryCount:(await pool.query('SELECT COUNT(*)::int n FROM memories WHERE player_id=$1 AND character_id=$2',[req.uid,cid])).rows[0].n,state:state(cid)});
 }catch(e){console.error(e);res.status(500).json({error:e?.message||'Erreur serveur'});}});
 app.post('/api/reset',auth,async(req,res)=>{await pool.query('DELETE FROM messages WHERE player_id=$1',[req.uid]);await pool.query('DELETE FROM memories WHERE player_id=$1',[req.uid]);await pool.query(`UPDATE character_data SET relationship='{"trust":0.08,"affection":0.06,"attraction":0.04,"comfort":0.06,"hurt":0}'::jsonb,last_active=NULL WHERE player_id=$1`,[req.uid]);res.json({ok:true});});
-app.use(express.static(path.join(__dirname,'public')));app.get('*',(req,res)=>res.sendFile(path.join(__dirname,'public','index.html')));
+// Serve the PWA. The root-file fallback makes web uploads robust even if a host
+// or upload workflow does not preserve the public/ directory as expected.
+const publicDir = path.join(__dirname, 'public');
+const rootDir = __dirname;
+const indexPath = fs.existsSync(path.join(publicDir, 'index.html'))
+  ? path.join(publicDir, 'index.html')
+  : path.join(rootDir, 'index.html');
+app.use(express.static(publicDir));
+app.use(express.static(rootDir, { index: false }));
+app.get('*', (req, res) => res.sendFile(indexPath));
 init().then(()=>app.listen(PORT,'0.0.0.0',()=>console.log(`MIRAGE Online Alpha → :${PORT}`))).catch(e=>{console.error('Database init failed',e);process.exit(1);});
