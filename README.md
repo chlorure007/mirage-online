@@ -1,48 +1,63 @@
-# MIRAGE 0.1.1 — Online Alpha
+# MIRAGE 0.1.2 — Zero Cost Alpha
 
-Première version de Mirage pensée pour être déployée sur une URL HTTPS et utilisée depuis iPhone/iPad, macOS, Windows et Android.
+PWA multisupport (iPhone/iPad, Android, Windows, macOS) avec 8 crushs, conversations persistantes, mémoire et relation séparées par personnage.
 
-## Inclus
+## Ce qui change en 0.1.2
 
-- PWA Eight Hearts : Soren, Khar, Ronan, Maeve, Noah, Mara, Elias et Cassian.
-- Conversations persistantes dans PostgreSQL.
-- Mémoire et relation séparées par personnage.
-- Synchronisation multi-appareil avec identifiant + code privé.
-- Mode laboratoire.
-- API OpenAI appelée exclusivement côté serveur.
-- `render.yaml` pour créer le Web Service et PostgreSQL sur Render.
-- `/api/health` pour vérifier serveur + base.
+- Suppression complète de la dépendance OpenAI API.
+- Génération via Gemini Developer API avec `gemini-2.5-flash-lite` par défaut.
+- Configuration Render demandant `GEMINI_API_KEY` au lieu de `OPENAI_API_KEY`.
+- Aucun fournisseur payant de secours : si le quota gratuit est atteint, Mirage affiche une erreur et n'effectue aucune bascule payante automatique.
+- `/api/health` expose le provider, le modèle et `paidFallback:false`.
+
+## Important sur « Zero Cost »
+
+Le code est configuré pour utiliser le niveau sans frais de Gemini. Google impose des limites de quota au niveau gratuit et ses conditions peuvent évoluer. Une clé Gemini est tout de même nécessaire. Ne liez pas volontairement le projet à une facturation payante si votre objectif est de rester à 0 €.
+
+Sur le niveau sans frais Gemini, Google indique que les contenus peuvent être utilisés pour améliorer ses produits. N'envoyez donc pas de données sensibles dans cette Alpha.
+
+L'hébergement Render gratuit a lui aussi ses propres limites. Vérifiez les conditions Render au moment du déploiement.
 
 ## Déploiement Render
 
-1. Décompresse ce dossier et place-le dans un dépôt GitHub/GitLab/Bitbucket.
-2. Dans Render : **New → Blueprint** et connecte le dépôt.
-3. Render lit `render.yaml` et prépare le Web Service + PostgreSQL.
-4. Quand Render le demande, renseigne `OPENAI_API_KEY` comme secret. Ne la mets jamais dans Git.
-5. Lance le Blueprint. Quand le service est déployé, ouvre son URL `https://...onrender.com`.
-6. Clique **Créer ma partie**. Mirage affiche un identifiant et un code de synchronisation : conserve-les dans un gestionnaire de mots de passe.
-7. Sur un autre appareil, ouvre la même URL et utilise **Me reconnecter** avec ces deux valeurs.
+1. Remplacez le contenu de votre dépôt `mirage-online` par cette version (ou poussez ces fichiers sur `main`).
+2. Dans Render, synchronisez/redéployez le Blueprint.
+3. Lorsque Render demande `GEMINI_API_KEY`, créez une clé dans Google AI Studio et collez-la dans Render. Ne la mettez jamais dans GitHub.
+4. `GEMINI_MODEL` est déjà défini à `gemini-2.5-flash-lite`.
+5. Déployez le Blueprint.
 
-## Test local avec PostgreSQL
+Le Blueprint crée :
+- `mirage-zero-cost-alpha` : Web Service Node/PWA ;
+- `mirage-online-db` : PostgreSQL.
 
-Crée une base PostgreSQL locale, puis :
+## Test de santé
+
+Ouvrez `/api/health`. Une installation correcte renvoie notamment :
+
+```json
+{
+  "ok": true,
+  "version": "0.1.2",
+  "provider": "gemini-free-tier",
+  "model": "gemini-2.5-flash-lite",
+  "paidFallback": false
+}
+```
+
+## Test mémoire
+
+À Khar : `Mon chat s'appelle Pixel.`
+
+À Soren : `Comment s'appelle mon chat ?`
+
+Soren ne doit pas savoir. Khar doit pouvoir retrouver Pixel.
+
+## Local
 
 ```bash
-cp .env.example .env
 npm install
+cp .env.example .env
 npm start
 ```
 
-Ouvre `http://localhost:8787`.
-
-## Sécurité Alpha
-
-Le code de synchronisation est stocké sous forme de hash SHA-256 côté base. Le navigateur conserve néanmoins l'identifiant et le code dans son stockage local pour éviter une reconnexion à chaque ouverture. Pour une bêta publique, il faudra remplacer ce mécanisme Alpha par une authentification complète (passkey/OAuth/email), ajouter limitation de débit, politiques de rétention et protections supplémentaires.
-
-## Modèle
-
-`OPENAI_MODEL` vaut `gpt-5` par défaut. Il peut être remplacé par une autre référence de modèle compatible avec la Responses API sans modifier le client.
-
-## Données
-
-`schema.sql` est appliqué au démarrage avec des `CREATE TABLE IF NOT EXISTS`. Pour une version de production, passer à de vraies migrations versionnées.
+Il faut une base PostgreSQL et une clé Gemini dans `.env`.

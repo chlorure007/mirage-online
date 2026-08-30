@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: mirage-online-alpha
+    name: mirage-zero-cost-alpha
     runtime: node
     plan: free
     region: frankfurt
@@ -10,9 +10,9 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: OPENAI_MODEL
-        value: gpt-5
-      - key: OPENAI_API_KEY
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash-lite
+      - key: GEMINI_API_KEY
         sync: false
       - key: DATABASE_URL
         fromDatabase:
